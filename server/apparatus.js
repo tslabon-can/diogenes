@@ -52,14 +52,14 @@ window.addEventListener('load', function () {
   })
 
   panel.querySelectorAll('.app-pdf').forEach(link => {
-    link.addEventListener('click', event => {
+    link.addEventListener('click', async event => {
       event.preventDefault()
       event.stopPropagation()
       const path = link.getAttribute('href')
-      // The PDF window inside the app only knows about the TLL and OLD, so
-      // printed editions always open in the system browser.
-      if (isElectron()) window.electron.showPDF(path, 'true')
-      else window.open(path)
+      // The app opens printed editions in the system browser.  Versions
+      // before 4.7 cannot, and answer false: they get a new window.
+      const opened = isElectron() ? await window.electron.showPDF(path, 'true') : false
+      if (opened === false) window.open(path)
     })
   })
 
