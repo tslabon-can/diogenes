@@ -710,6 +710,7 @@ sub interleave_citations
     }
     # Just eliminate the last citation, as it tends to cause problems
     my $last = pop @cites;
+    pop @{ $self->{displayed_citations} } if $self->{displayed_citations};
     push @cites, $self->build_citation('last');
     push @cites, $cite_info{$self->{output_format}}{after_text};
 
@@ -778,6 +779,14 @@ sub build_citation
     {
         $output .=
             $cite_info{$format}{before_text}; 
+    }
+    # Mark every line with its citation, even where none is printed, so
+    # that an apparatus can refer to it.
+    if ($format eq 'html') {
+        my $full_cit = $self->get_citation;
+        push @{ $self->{displayed_citations} }, $full_cit;
+        $full_cit =~ s/[^\w.:,-]/'&#' . ord($&) . ';'/ge;
+        $output =~ s/(<div class="text[^>]*)>$/$1 data-cit="$full_cit">/;
     }
     return $output;
 }

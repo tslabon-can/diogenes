@@ -1,0 +1,29 @@
+#apparatus {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  max-height: 34vh; display: flex; flex-direction: column;
+  box-sizing: border-box; padding: 0.4em 1.5em 0.6em;
+  background: #fbfaf6; border-top: 2px solid #28709a;
+  font-size: 90%; text-align: left; z-index: 5;
+}
+/* Leave the dictionary sidebar uncovered while it is open. */
+.sidebar-split:not(:empty) ~ #main_window #apparatus { right: calc(45% + 2em); }
+#apparatus-bar { flex: none; padding-bottom: 0.3em; }
+#apparatus-bar label { margin-left: 1em; cursor: pointer; }
+#apparatus-hide { float: right; }
+#apparatus-body { overflow: auto; display: flex; flex-wrap: wrap; gap: 0.6em 2em; }
+.app-edition { flex: 1 1 18em; line-height: 1.5; }
+.app-title { font-variant: small-caps; color: #28709a; }
+.app-entry { margin-right: 0.9em; border-radius: 3px; cursor: pointer; }
+.app-entry sup { line-height: 0; }
+.app-entry.app-on, .app-line-on { background-color: #fdeeb5 !important; }
+.app-doubt { color: #b00020; font-weight: bold; }
+.app-pdf { font-size: 80%; }
+.app-problem { flex-basis: 100%; color: #b00020; }
+/* A dot drawn as a background moves neither the text nor its line number.
+   !important, because the target line sets its own background by id. */
+.citation#hit { background: transparent; } /* it would cover the dot */
+.app-has { background-image: radial-gradient(circle at 7.4em 0.6em, #28709a 2px, transparent 3px) !important; }
+#apparatus-show { display: none; position: fixed; right: 1.5em; bottom: 0.6em; }
+.app-hidden #apparatus { display: none; }
+.app-hidden #apparatus-show { display: inline; }
+.app-coverage { font-style: italic; color: #666; }

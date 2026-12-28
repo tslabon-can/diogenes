@@ -30,6 +30,7 @@ use Diogenes::Base qw(%encoding %context @contexts %choices %work %author %datab
 use Diogenes::Search;
 use Diogenes::Indexed;
 use Diogenes::Browser;
+use Diogenes::Apparatus;
 use Encode;
 use CGI qw(:standard :utf8);
 use JSON::Tiny qw(from_json to_json);
@@ -1306,7 +1307,7 @@ $output{browser_output} = sub
     $database_error->($q) if not $q->check_db;
 
     my @target;
-    $print_title->('Diogenes Browser');
+    $print_title->('Diogenes Browser', 'apparatus.js');
     $print_header->();
     $st{current_page} = 'browser_output';
 
@@ -1426,6 +1427,13 @@ $output{browser_output} = sub
                         -id=>'citationGo')
         ),
         '</p>';
+
+    # A problem with an apparatus must never get in the way of the text.
+    eval {
+        Diogenes::Apparatus::print_panel($q->{type}, $st{author}, $st{work},
+                                         $q->{displayed_citations});
+    };
+    warn "Apparatus error: $@" if $@;
 
     delete $st{browser_forward}; delete $st{'browser_forward.x'}; delete $st{'browser_forward.y'};
     delete $st{browser_back}; delete $st{'browser_back.x'}; delete $st{'browser_back.y'};

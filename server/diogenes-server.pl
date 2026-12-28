@@ -60,6 +60,7 @@ my $lock_file_temp = File::Spec->catfile($config_dir, 'diogenes-lock-temp.json')
 # Mozilla wants this: it ignores css files of type text/plain.
 use LWP::MediaTypes qw(add_type);
 add_type('text/css', '.css');
+add_type('application/pdf', '.pdf');
 
 unless (getopts('dDp:hH:lm:bP:'))
 {
@@ -434,6 +435,16 @@ sub handle_request
 
         my $ret = $client->send_file_response($pdf_file);
         warn "File $requested_file failed to send!\n" unless $ret eq RC_OK;
+    }
+    elsif ($requested_file =~ m#^apparatus-pdf/(.+)\.pdf$#) {
+        my $path = Diogenes::Apparatus::pdf_path(URI::Escape::uri_unescape($1));
+        if (defined $path and -e $path) {
+            $client->send_file_response($path);
+        }
+        else {
+            warn "PDF for apparatus not found: $requested_file\n";
+            $client->send_error(RC_NOT_FOUND, "The PDF of this edition was not found.");
+        }
     }
     else
     {
