@@ -3,17 +3,41 @@
 # the text in the browser.                                                #
 #                                                                         #
 # Each edition of a work is one UTF-8 JSON file in the "apparatus" folder #
-# of the user's Diogenes settings folder.  The PHI and TLG databases are  #
-# only read, never changed.                                               #
+# of the library (see library_dir), named by corpus, author, work and     #
+# edition: tlg-0086-025-ross.json.  Only the files of the work being read #
+# are opened, so that a large library does not slow the pages down.  The  #
+# PHI and TLG databases are only read, never changed.                     #
 ###########################################################################
 package Diogenes::Apparatus;
 use strict;
 use warnings;
 use File::Spec;
 use File::Basename qw(dirname);
+use Encode qw(encode);
 use JSON::Tiny qw(decode_json);
 
-sub dir { return File::Spec->catdir($Diogenes::Base::config_dir, 'apparatus') }
+# The library is a folder of its own when Diogenes is started with one, so
+# that it can be synchronized and moved to another computer.  Otherwise it
+# is the settings folder.
+sub library_dir
+{
+    my $library = $ENV{DIOGENES_LIBRARY};
+    return $library if defined $library and $library ne '' and -d $library;
+    return $Diogenes::Base::config_dir;
+}
+
+sub dir { return File::Spec->catdir(library_dir(), 'apparatus') }
+
+# Reads one file; dies with a readable message when that is not possible.
+sub read_edition
+{
+    my $file = shift;
+    open my $fh, '<:raw', File::Spec->catfile(dir(), $file) or die "$!\n";
+    local $/;
+    my $bytes = <$fh>;
+    $bytes =~ s/^\xef\xbb\xbf//;  # Windows editors may add a BOM
+    return decode_json($bytes);
+}
 
 # Citations are compared without regard to case, spaces or leading zeros,
 # so that "980A.05" in a file matches "980a.5" in the database.
@@ -43,13 +67,14 @@ sub editions
     return (\@editions, \@problems) unless opendir(my $dh, $dir);
     for my $file (sort grep { m/\.json$/i } readdir $dh)
     {
-        my $data = eval {
-            open my $fh, '<:raw', File::Spec->catfile($dir, $file) or die "$!\n";
-            local $/;
-            my $bytes = <$fh>;
-            $bytes =~ s/^\xef\xbb\xbf//;  # Windows editors may add a BOM
-            decode_json($bytes);
-        };
+        my $named = $file =~ m/^([a-z]+)-(\w+)-(\w+)-/i;
+        if ($named)
+        {
+            next unless lc $1 eq lc $corpus
+                and same_number($2, $author)
+                and same_number($3, $work);
+        }
+        my $data = eval { read_edition($file) };
         if ($@ or ref $data ne 'HASH' or ref $data->{entries} ne 'ARRAY')
         {
             my $why = $@ || 'it has no list of entries';
@@ -58,9 +83,14 @@ sub editions
             push @problems, "$file could not be read: $why";
             next;
         }
-        next unless lc($data->{corpus} || '') eq lc $corpus
+        unless (lc($data->{corpus} || '') eq lc $corpus
             and same_number($data->{author}, $author)
-            and same_number($data->{work}, $work);
+            and same_number($data->{work}, $work))
+        {
+            push @problems, "$file is named for this work, but its contents say it is for another"
+                if $named;
+            next;
+        }
         $file =~ s/\.json$//i;
         $data->{id} = $file;
         push @editions, $data;
@@ -204,9 +234,11 @@ sub print_panel
             print ' <span class="app-doubt" title="Uncertain transcription: ',
                 html($entry->{doubt_note} || 'check the printed page'), '">?</span>'
                 if $entry->{doubt};
+            # Volumes count from 1, and 1 is taken for granted.
+            my $vol = $entry->{pdf_volume} || 1;
             print ' <a class="app-pdf" title="Open the printed page" href="apparatus-pdf/', $id,
-                '.pdf#page=', $1, '">p.</a>'
-                if $ed->{pdf} and ($entry->{pdf_page} || '') =~ m/^(\d+)$/;
+                '/', $vol, '.pdf#page=', $1, '">p.</a>'
+                if defined pdf_name($ed, $vol) and ($entry->{pdf_page} || '') =~ m/^(\d+)$/;
             print '</span> ';
         }
         if (outside_coverage($ed->{coverage}, @shown))
@@ -231,28 +263,37 @@ sub print_panel
         '<script>', asset('apparatus.js'), '</script>';
 }
 
+# The file name of the PDF of one volume.  An edition has either one "pdf"
+# or, when it is in several volumes, a list of them.
+sub pdf_name
+{
+    my ($ed, $vol) = @_;
+    return undef unless $vol =~ m/^[1-9]\d*$/;
+    my @names = ref $ed->{pdf} eq 'ARRAY' ? @{ $ed->{pdf} } : ($ed->{pdf});
+    my $name = $names[$vol - 1];
+    return undef unless defined $name and $name =~ m/\.pdf$/i;
+    return $name;
+}
+
 # The path of the PDF of an edition, or undef.  The id comes from a URL, so
-# it is only ever compared with the names of files that exist.  A relative
-# path is taken from the apparatus folder.
+# it is only ever compared with the names of files that exist.  PDFs are in
+# the "pdf" folder of the library or beside the apparatus files.
 sub pdf_path
 {
-    my $id = shift;
-    my $dir = dir();
-    opendir(my $dh, $dir) or return undef;
-    my ($file) = grep { $_ eq "$id.json" } readdir $dh;
+    my ($id, $vol) = @_;
+    opendir(my $dh, dir()) or return undef;
+    my ($file) = grep { m/^(.*)\.json$/i and $1 eq $id } readdir $dh;
     closedir $dh;
     return undef unless defined $file;
-    my $data = eval {
-        open my $fh, '<:raw', File::Spec->catfile($dir, $file) or die "$!\n";
-        local $/;
-        my $bytes = <$fh>;
-        $bytes =~ s/^\xef\xbb\xbf//;
-        decode_json($bytes);
-    };
-    return undef unless ref $data eq 'HASH' and ($data->{pdf} || '') =~ m/\.pdf$/i;
-    my $path = $data->{pdf};
-    $path = File::Spec->catfile($dir, $path) unless File::Spec->file_name_is_absolute($path);
-    return $path;
+    my $data = eval { read_edition($file) };
+    return undef unless ref $data eq 'HASH';
+    my $name = pdf_name($data, $vol || 1);
+    return undef unless defined $name;
+    # Perl's file functions on Windows take names in the local code page.
+    $name = encode($Diogenes::Base::code_page || 'UTF-8', $name);
+    return $name if File::Spec->file_name_is_absolute($name);
+    my $path = File::Spec->catfile(library_dir(), 'pdf', $name);
+    return -e $path ? $path : File::Spec->catfile(dir(), $name);
 }
 
 1;

@@ -436,13 +436,16 @@ sub handle_request
         my $ret = $client->send_file_response($pdf_file);
         warn "File $requested_file failed to send!\n" unless $ret eq RC_OK;
     }
-    elsif ($requested_file =~ m#^apparatus-pdf/(.+)\.pdf$#) {
-        my $path = Diogenes::Apparatus::pdf_path(URI::Escape::uri_unescape($1));
+    elsif ($requested_file =~ m#^(apparatus|translation)-pdf/(.+)/(\d+)\.pdf$#) {
+        my ($kind, $id, $vol) = ($1, URI::Escape::uri_unescape($2), $3);
+        my $find = $kind eq 'apparatus' ? \&Diogenes::Apparatus::pdf_path
+            : Diogenes::Translation->can('pdf_path');
+        my $path = $find ? $find->($id, $vol) : undef;
         if (defined $path and -e $path) {
             $client->send_file_response($path);
         }
         else {
-            warn "PDF for apparatus not found: $requested_file\n";
+            warn "PDF of printed edition not found: $requested_file\n";
             $client->send_error(RC_NOT_FOUND, "The PDF of this edition was not found.");
         }
     }

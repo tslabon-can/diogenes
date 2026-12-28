@@ -41,15 +41,32 @@ window.addEventListener('load', function () {
       .forEach(e => linesOf(e).forEach(el => el.classList.add('app-has')))
   }
 
-  panel.querySelectorAll('.app-toggle').forEach(box => {
-    const edition = [...panel.querySelectorAll('.app-edition')]
-      .find(el => el.dataset.edition === box.value)
-    const key = 'apparatus-off-' + box.value
-    box.checked = store.get(key) !== 'yes'
-    const apply = () => { edition.hidden = !box.checked; mark(); fit() }
-    box.addEventListener('change', () => { store.set(key, box.checked ? 'no' : 'yes'); apply() })
-    edition.hidden = !box.checked
-  })
+  // At most two editions at a time.  Choosing a third puts away the one that
+  // was chosen longest ago.  The choice is kept separately for each work.
+  const MOST = 2
+  const boxes = [...panel.querySelectorAll('.app-toggle')]
+  const editions = [...panel.querySelectorAll('.app-edition')]
+  if (boxes.length) {
+    const ids = boxes.map(box => box.value)
+    const key = 'apparatus-shown-' + ids[0].split('-').slice(0, 3).join('-')
+    const saved = store.get(key)
+    let shown = saved === null
+      ? ids.slice(0, MOST)
+      : saved.split(' ').filter(id => ids.includes(id)).slice(-MOST)
+    const apply = () => {
+      boxes.forEach(box => { box.checked = shown.includes(box.value) })
+      editions.forEach(ed => { ed.hidden = !shown.includes(ed.dataset.edition) })
+      store.set(key, shown.join(' '))
+      mark()
+      fit()
+    }
+    boxes.forEach(box => box.addEventListener('change', () => {
+      shown = shown.filter(id => id !== box.value)
+      if (box.checked) shown = [...shown, box.value].slice(-MOST)
+      apply()
+    }))
+    apply()
+  }
 
   panel.querySelectorAll('.app-pdf').forEach(link => {
     link.addEventListener('click', async event => {
