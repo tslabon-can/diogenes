@@ -1,0 +1,38 @@
+#translation {
+  position: fixed; left: 0; top: 0; bottom: 0; width: 30%;
+  display: flex; flex-direction: column; box-sizing: border-box;
+  padding: 0.5em 0.6em 0 1em; background: #fbfaf6; color: #000;
+  border-right: 2px solid #28709a; font-size: 90%; text-align: left; z-index: 4;
+}
+#translation-bar { flex: none; padding-bottom: 0.3em; border-bottom: 1px solid #ccc; }
+#translation-bar label { margin-left: 0.8em; cursor: pointer; white-space: nowrap; }
+#translation-hide { float: right; }
+.tr-edition { flex: 1 1 0; min-height: 0; overflow: auto; position: relative; line-height: 1.45; }
+.tr-edition[hidden] { display: none; }
+.tr-title { font-variant: small-caps; color: #28709a; padding: 0.2em 0.3em 0; }
+.tr-passage { margin: 0.3em 0; padding: 0.1em 0.3em; border-radius: 3px; cursor: pointer; }
+.tr-passage b { color: #28709a; font-size: 85%; }
+.tr-passage.tr-on, .tr-line-on { background-color: #fdeeb5 !important; }
+.tr-note { color: #28709a; cursor: help; line-height: 0; }
+.tr-pdf { font-size: 80%; }
+.tr-problem { color: #b00020; }
+.tr-coverage { font-style: italic; color: #666; font-size: 90%; padding: 0 0.3em; }
+#translation-show { display: none; position: fixed; left: 0.6em; bottom: 0.6em; z-index: 4; }
+.tr-hidden #translation { display: none; }
+.tr-hidden #translation-show { display: inline; }
+
+/* The text moves over, and the dictionary narrows to leave it room. */
+.tr-open #main_window.main-full { width: auto; margin-left: 31%; }
+.tr-open .sidebar-split { width: 24%; box-sizing: border-box; }
+.tr-open .sidebar-split:not(:empty) ~ #main_window.main-full { margin-right: 25%; }
+.tr-open .sidebar-split:not(:empty) ~ #main_window #apparatus { right: 24%; }
+.tr-open .sidebar-split:not(:empty) ~ #main_window #translation { width: 26%; }
+.tr-open .sidebar-split:not(:empty) ~ #main_window.main-full { margin-left: 27%; }
+
+/* In a narrow window the dictionary takes the place of the translation. */
+@media (max-width: 1200px) {
+  .tr-open .sidebar-split { width: 45%; box-sizing: content-box; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window #translation { display: none; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window.main-full { margin-left: 0; margin-right: 0; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window #apparatus { right: calc(45% + 2em); }
+}

@@ -31,6 +31,7 @@ use Diogenes::Search;
 use Diogenes::Indexed;
 use Diogenes::Browser;
 use Diogenes::Apparatus;
+use Diogenes::Translation;
 use Encode;
 use CGI qw(:standard :utf8);
 use JSON::Tiny qw(from_json to_json);
@@ -1434,6 +1435,11 @@ $output{browser_output} = sub
                                          $q->{displayed_citations});
     };
     warn "Apparatus error: $@" if $@;
+    eval {
+        Diogenes::Translation::print_panel($q->{type}, $st{author}, $st{work},
+                                           $q->{displayed_citations});
+    };
+    warn "Translation error: $@" if $@;
 
     delete $st{browser_forward}; delete $st{'browser_forward.x'}; delete $st{'browser_forward.y'};
     delete $st{browser_back}; delete $st{'browser_back.x'}; delete $st{'browser_back.y'};
