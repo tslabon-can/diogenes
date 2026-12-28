@@ -29,10 +29,21 @@
 .tr-open .sidebar-split:not(:empty) ~ #main_window #translation { width: 26%; }
 .tr-open .sidebar-split:not(:empty) ~ #main_window.main-full { margin-left: 27%; }
 
-/* In a narrow window the dictionary takes the place of the translation. */
+/* On a smaller screen, or with large display scaling, the text gives up some
+   of its margin, so that all three still fit.  A line that has to be broken
+   continues beneath its own text, not beneath the numbers. */
 @media (max-width: 1200px) {
-  .tr-open .sidebar-split { width: 45%; box-sizing: content-box; }
-  .tr-open .sidebar-split:not(:empty) ~ #main_window #translation { display: none; }
-  .tr-open .sidebar-split:not(:empty) ~ #main_window.main-full { margin-left: 0; margin-right: 0; }
-  .tr-open .sidebar-split:not(:empty) ~ #main_window #apparatus { right: calc(45% + 2em); }
+  .tr-open .sidebar-split:not(:empty) { width: 23%; padding: 0 0.6em; font-size: 90%; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window #apparatus { right: 23%; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window #translation { width: 25%; padding-left: 0.6em; font-size: 85%; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window.main-full { margin-left: 26%; margin-right: 24%; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window .citation { width: 5em; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window .text,
+  .tr-open .sidebar-split:not(:empty) ~ #main_window .text-noindent { padding-left: 6em; text-indent: -1em; }
+  .tr-open .sidebar-split:not(:empty) ~ #main_window .app-has { background-image: radial-gradient(circle at 4.5em 0.6em, #28709a 2px, transparent 3px) !important; }
+}
+@media (max-width: 1000px) {
+  .tr-open .sidebar-split:not(:empty) ~ #main_window .citation,
+  .tr-open .sidebar-split:not(:empty) ~ #main_window .text,
+  .tr-open .sidebar-split:not(:empty) ~ #main_window .text-noindent { font-size: 85%; }
 }
