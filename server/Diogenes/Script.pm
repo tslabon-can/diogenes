@@ -1307,7 +1307,7 @@ $output{browser_output} = sub
     $database_error->($q) if not $q->check_db;
 
     my @target;
-    $print_title->('Diogenes Browser', 'apparatus.js');
+    $print_title->('Diogenes Browser');
     $print_header->();
     $st{current_page} = 'browser_output';
 

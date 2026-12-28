@@ -10,6 +10,7 @@ package Diogenes::Apparatus;
 use strict;
 use warnings;
 use File::Spec;
+use File::Basename qw(dirname);
 use JSON::Tiny qw(decode_json);
 
 sub dir { return File::Spec->catdir($Diogenes::Base::config_dir, 'apparatus') }
@@ -90,6 +91,18 @@ sub rich
     return $str;
 }
 
+# The style and script go into the page itself.  On Windows the server
+# answers one request at a time and may wait a second on an idle connection,
+# so every separate file can noticeably delay the page.
+sub asset
+{
+    my $file = shift;
+    open my $fh, '<', File::Spec->catfile(dirname(__FILE__), '..', $file)
+        or die "Could not open $file: $!\n";
+    local $/;
+    return <$fh>;
+}
+
 # An entry is shown when any line it covers is on screen.  $order maps the
 # citations on screen to their position.
 sub lines_covered
@@ -147,7 +160,7 @@ sub print_panel
         push @shown, $cit;
     }
 
-    print '<link rel="stylesheet" type="text/css" href="apparatus.css">',
+    print '<style>', asset('apparatus.css'), '</style>',
         '<div id="apparatus"><div id="apparatus-bar"><b>Apparatus</b>';
     for my $ed (@$editions)
     {
@@ -214,7 +227,8 @@ sub print_panel
         }
         print '</div>';
     }
-    print '</div></div><a id="apparatus-show" href="#">Show apparatus</a>';
+    print '</div></div><a id="apparatus-show" href="#">Show apparatus</a>',
+        '<script>', asset('apparatus.js'), '</script>';
 }
 
 # The path of the PDF of an edition, or undef.  The id comes from a URL, so
