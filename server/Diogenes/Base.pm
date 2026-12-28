@@ -444,6 +444,16 @@ sub read_tlg_chronology {
     my ($vol, $dir, $file) = File::Spec->splitpath(module_path('Diogenes::Base'));
     my $chron_file = File::Spec->catpath( $vol, $dir, 'tlg-chronology.txt');
     open my $chron_fh, "<$chron_file" or die "Could not open $chron_file: $!";
+    # List the folder once.  Asking for each of some 1800 files separately,
+    # as happens on every page, takes seconds on Windows.
+    my %present;
+    if (opendir my $dh, $self->{tlg_dir}) {
+        $present{$_} = 1 for readdir $dh;
+        closedir $dh;
+        if ($OS eq 'windows') {
+            $present{lc $_} = 1 for keys %present;
+        }
+    }
     local $/ = "\n";
     my $missing = 0;
     while (<$chron_fh>) {
@@ -453,7 +463,7 @@ sub read_tlg_chronology {
             $date =~ s/\s+$//;
             my $filename = $self->{tlg_file_prefix}.$num.$self->{txt_suffix};
             my $path = File::Spec->catpath("", $self->{tlg_dir}, $filename);
-            if (-e $path) {
+            if ($present{$filename} or ($OS eq 'windows' and $present{lc $filename}) or -e $path) {
                 push @{ $self->{tlg_ordered_filenames} }, $filename;
                 push @{ $self->{tlg_ordered_authnums} }, $num;
                 $self->{tlg_chron_info}{$num} = $date;
