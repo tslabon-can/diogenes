@@ -57,6 +57,22 @@ sub same_number
     return lc $x eq lc $y;
 }
 
+# Keeps the files of the work last read in memory, because on Windows one
+# process answers every request, and turning a page would otherwise read and
+# parse them all again.  A file that has changed is read afresh.
+my ($cached_work, %cached) = ('');
+sub cached
+{
+    my ($work, $path, $read) = @_;
+    ($cached_work, %cached) = ($work) if $work ne $cached_work;
+    my $stamp = join '/', (stat $path)[7, 9];
+    my $have = $cached{$path};
+    return $have->[1] if $have and $have->[0] eq $stamp;
+    my $data = $read->();
+    $cached{$path} = [$stamp, $data];
+    return $data;
+}
+
 # Returns every readable edition for this work, and a list of the problems
 # met, so that a mistake in one file never prevents the text from showing.
 sub editions
@@ -74,7 +90,9 @@ sub editions
                 and same_number($2, $author)
                 and same_number($3, $work);
         }
-        my $data = eval { read_edition($file) };
+        my $data = eval { $named
+            ? cached(lc "$corpus-$author-$work", File::Spec->catfile($dir, $file), sub { read_edition($file) })
+            : read_edition($file) };
         if ($@ or ref $data ne 'HASH' or ref $data->{entries} ne 'ARRAY')
         {
             my $why = $@ || 'it has no list of entries';
@@ -138,8 +156,14 @@ sub asset
 sub lines_covered
 {
     my ($entry, $order) = @_;
-    my $from = $order->{normalize($entry->{from})};
-    my $to = defined $entry->{to} ? $order->{normalize($entry->{to})} : $from;
+    $entry->{from_norm} = normalize($entry->{from}) unless defined $entry->{from_norm};
+    my $from = $order->{$entry->{from_norm}};
+    my $to = $from;
+    if (defined $entry->{to})
+    {
+        $entry->{to_norm} = normalize($entry->{to}) unless defined $entry->{to_norm};
+        $to = $order->{$entry->{to_norm}};
+    }
     return unless defined $from or defined $to;
     # One end may be on the previous or the next page.
     $from = 0 unless defined $from;
@@ -151,15 +175,24 @@ sub lines_covered
 # Orders citations such as 1005a.19 and 1005b.2 by their numbers and letters.
 sub compare_cits
 {
-    my @x = normalize($_[0]) =~ m/(\d+|[^\d.]+)/g;
-    my @y = normalize($_[1]) =~ m/(\d+|[^\d.]+)/g;
-    while (@x and @y)
+    return compare_parts(cit_parts($_[0]), cit_parts($_[1]));
+}
+
+# The two halves of the comparison, for use when one citation is compared
+# with many others.
+sub cit_parts { return [normalize($_[0]) =~ m/(\d+|[^\d.]+)/g] }
+
+sub compare_parts
+{
+    my ($x, $y) = @_;
+    my $common = @$x < @$y ? @$x : @$y;
+    for my $i (0 .. $common - 1)
     {
-        my ($x, $y) = (shift @x, shift @y);
-        my $order = ($x =~ m/^\d/ and $y =~ m/^\d/) ? $x <=> $y : $x cmp $y;
+        my ($p, $q) = ($x->[$i], $y->[$i]);
+        my $order = ($p =~ m/^\d/ and $q =~ m/^\d/) ? $p <=> $q : $p cmp $q;
         return $order if $order;
     }
-    return @x <=> @y;
+    return @$x <=> @$y;
 }
 
 # An edition may list the passages that have been entered so far, so that

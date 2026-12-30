@@ -43,7 +43,10 @@ sub translations
         next unless lc $1 eq lc $corpus
             and Diogenes::Apparatus::same_number($2, $author)
             and Diogenes::Apparatus::same_number($3, $work);
-        my $data = eval { read_file($file) };
+        my $data = eval {
+            Diogenes::Apparatus::cached(lc "$corpus-$author-$work",
+                File::Spec->catfile(dir(), $file), sub { read_file($file) })
+        };
         if ($@)
         {
             my $why = $@;
@@ -61,13 +64,20 @@ sub translations
 
 # The lines on screen that a passage covers.  Unlike an entry of an
 # apparatus, a passage may begin before the first line and end after the last.
+# $shown is a list of citations, each with its parts, and $first and $last are
+# the parts of the lowest and the highest.  Most passages of a long work lie
+# outside these, and need no further comparison.
 sub lines_covered
 {
-    my ($passage, $shown) = @_;
-    my $from = $passage->{from};
-    my $to = defined $passage->{to} ? $passage->{to} : $from;
-    return grep { Diogenes::Apparatus::compare_cits($_, $from) >= 0 and
-                  Diogenes::Apparatus::compare_cits($_, $to) <= 0 } @$shown;
+    my ($passage, $shown, $first, $last) = @_;
+    my $compare = \&Diogenes::Apparatus::compare_parts;
+    my $from = $passage->{from_parts} ||= Diogenes::Apparatus::cit_parts($passage->{from});
+    return if $compare->($from, $last) > 0;
+    my $to = defined $passage->{to}
+        ? ($passage->{to_parts} ||= Diogenes::Apparatus::cit_parts($passage->{to})) : $from;
+    return if $compare->($to, $first) < 0;
+    return map { $_->[0] } grep { $compare->($_->[1], $from) >= 0 and
+                                  $compare->($_->[1], $to) <= 0 } @$shown;
 }
 
 # _word_ is italic, and [^1] stands for the first note of the passage.
@@ -96,6 +106,9 @@ sub print_panel
     {
         push @shown, $cit unless $cit eq '' or $seen{$cit}++;
     }
+    my @lines = map { [$_, Diogenes::Apparatus::cit_parts($_)] } @shown;
+    my ($first, $last) = (sort { Diogenes::Apparatus::compare_parts($a, $b) }
+                          map { $_->[1] } @lines)[0, -1];
     my $html = \&Diogenes::Apparatus::html;
 
     print '<style>', Diogenes::Apparatus::asset('translation.css'), '</style>',
@@ -116,10 +129,10 @@ sub print_panel
         print qq{<div class="tr-edition" data-edition="$id" hidden><div class="tr-title">},
             $html->($tr->{short} || $tr->{id}), '</div>';
         my $found = 0;
-        for my $passage (@{ $tr->{passages} })
+        for my $passage (@lines ? @{ $tr->{passages} } : ())
         {
             next unless ref $passage eq 'HASH' and defined $passage->{from};
-            my @covered = lines_covered($passage, \@shown) or next;
+            my @covered = lines_covered($passage, \@lines, $first, $last) or next;
             $found++;
             print '<p class="tr-passage" data-lines="', $html->(join ' ', @covered), '"><b>',
                 $html->(Diogenes::Apparatus::normalize($passage->{from})), '</b> ',
